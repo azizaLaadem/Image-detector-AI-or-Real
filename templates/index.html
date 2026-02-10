@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fake Image Detector - AI</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #0a0e27;
+            min-height: 100vh;
+            color: white;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Animation de fond */
+        body::before {
+            content: '';
+            position: fixed;
+            width: 200%;
+            height: 200%;
+            top: -50%;
+            left: -50%;
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(255, 0, 100, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(0, 255, 200, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 40% 20%, rgba(100, 0, 255, 0.1) 0%, transparent 50%);
+            animation: drift 20s ease-in-out infinite;
+            z-index: 0;
+        }
+
+        @keyframes drift {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            33% { transform: translate(30px, -30px) rotate(120deg); }
+            66% { transform: translate(-20px, 20px) rotate(240deg); }
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 40px 20px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 60px;
+        }
+
+        .header h1 {
+            font-size: 4em;
+            font-weight: 900;
+            margin-bottom: 15px;
+            background: linear-gradient(135deg, #ff0066, #00ffcc, #6600ff);
+            background-size: 200% 200%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: gradientShift 3s ease infinite;
+            letter-spacing: -2px;
+        }
+
+        @keyframes gradientShift {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+
+        .header .subtitle {
+            font-size: 1.2em;
+            color: #8b92b0;
+            font-weight: 300;
+        }
+
+        .warning-badge {
+            display: inline-block;
+            background: rgba(255, 0, 100, 0.2);
+            border: 2px solid #ff0066;
+            color: #ff0066;
+            padding: 8px 20px;
+            border-radius: 50px;
+            font-size: 0.9em;
+            font-weight: 600;
+            margin-top: 15px;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.8; transform: scale(1.05); }
+        }
+
+        .main-card {
+            background: rgba(20, 25, 50, 0.8);
+            backdrop-filter: blur(20px);
+            border-radius: 30px;
+            padding: 50px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 30px 90px rgba(0, 0, 0, 0.5);
+        }
+
+        .upload-zone {
+            border: 3px dashed rgba(0, 255, 200, 0.3);
+            border-radius: 20px;
+            padding: 80px 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.4s ease;
+            background: rgba(0, 255, 200, 0.02);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-zone::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(0, 255, 200, 0.1);
+            transform: translate(-50%, -50%);
+            transition: all 0.5s ease;
+        }
+
+        .upload-zone:hover::before {
+            width: 400px;
+            height: 400px;
+        }
+
+        .upload-zone:hover {
+            border-color: #00ffcc;
+            background: rgba(0, 255, 200, 0.05);
+            transform: translateY(-5px);
+        }
+
+        .upload-icon {
+            font-size: 5em;
+            margin-bottom: 20px;
+            position: relative;
+            z-index: 1;
+            filter: drop-shadow(0 0 20px rgba(0, 255, 200, 0.5));
+        }
+
+        .upload-text {
+            font-size: 1.5em;
+            color: #00ffcc;
+            font-weight: 600;
+            margin-bottom: 10px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .upload-subtext {
+            color: #8b92b0;
+            position: relative;
+            z-index: 1;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .preview-section {
+            display: none;
+            margin-top: 40px;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .preview-container {
+            display: flex;
+            gap: 30px;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .analyze-btn {
+            background: linear-gradient(135deg, #00ffcc, #6600ff);
+            color: white;
+            border: none;
+            padding: 20px 60px;
+            font-size: 1.3em;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: 700;
+            transition: all 0.3s ease;
+            box-shadow: 0 10px 40px rgba(0, 255, 200, 0.3);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .analyze-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .analyze-btn:hover::before {
+            left: 100%;
+        }
+
+        .analyze-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 50px rgba(0, 255, 200, 0.5);
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 60px 0;
+        }
+
+        .loading-spinner {
+            width: 80px;
+            height: 80px;
+            border: 4px solid rgba(0, 255, 200, 0.1);
+            border-top: 4px solid #00ffcc;
+            border-radius: 50%;
+            margin: 0 auto 30px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            font-size: 1.3em;
+            color: #00ffcc;
+            font-weight: 600;
+        }
+
+        .results {
+            display: none;
+            margin-top: 50px;
+            animation: slideUp 0.6s ease;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .verdict-card {
+            text-align: center;
+            padding: 60px;
+            border-radius: 25px;
+            margin-bottom: 30px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .verdict-card.fake {
+            background: linear-gradient(135deg, rgba(255, 0, 100, 0.2), rgba(255, 0, 0, 0.1));
+            border: 3px solid #ff0066;
+            box-shadow: 0 0 60px rgba(255, 0, 100, 0.4);
+        }
+
+        .verdict-card.real {
+            background: linear-gradient(135deg, rgba(0, 255, 100, 0.2), rgba(0, 200, 100, 0.1));
+            border: 3px solid #00ff66;
+            box-shadow: 0 0 60px rgba(0, 255, 100, 0.4);
+        }
+
+        .verdict-icon {
+            font-size: 6em;
+            margin-bottom: 20px;
+            animation: scaleIn 0.5s ease;
+        }
+
+        @keyframes scaleIn {
+            0% { transform: scale(0); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        .verdict-label {
+            font-size: 1.2em;
+            opacity: 0.8;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .verdict-text {
+            font-size: 4em;
+            font-weight: 900;
+            margin-bottom: 15px;
+            letter-spacing: -1px;
+        }
+
+        .verdict-card.fake .verdict-text {
+            color: #ff0066;
+            text-shadow: 0 0 30px rgba(255, 0, 100, 0.5);
+        }
+
+        .verdict-card.real .verdict-text {
+            color: #00ff66;
+            text-shadow: 0 0 30px rgba(0, 255, 100, 0.5);
+        }
+
+        .confidence-text {
+            font-size: 1.5em;
+            opacity: 0.9;
+        }
+
+        .probability-bars {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        .prob-card {
+            background: rgba(20, 25, 50, 0.6);
+            border-radius: 20px;
+            padding: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .prob-label {
+            font-size: 1.1em;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .prob-label .name {
+            font-weight: 600;
+        }
+
+        .prob-label .value {
+            font-size: 1.5em;
+            font-weight: 700;
+        }
+
+        .prob-card.fake .prob-label .value {
+            color: #ff0066;
+        }
+
+        .prob-card.real .prob-label .value {
+            color: #00ff66;
+        }
+
+        .prob-bar {
+            height: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .prob-fill {
+            height: 100%;
+            border-radius: 10px;
+            transition: width 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+        }
+
+        .prob-card.fake .prob-fill {
+            background: linear-gradient(90deg, #ff0066, #ff6600);
+        }
+
+        .prob-card.real .prob-fill {
+            background: linear-gradient(90deg, #00ff66, #00ffcc);
+        }
+
+        .new-scan-btn {
+            background: transparent;
+            color: #00ffcc;
+            border: 2px solid #00ffcc;
+            padding: 18px 50px;
+            font-size: 1.2em;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            margin-top: 30px;
+        }
+
+        .new-scan-btn:hover {
+            background: #00ffcc;
+            color: #0a0e27;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(0, 255, 200, 0.3);
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2.5em;
+            }
+            
+            .main-card {
+                padding: 30px;
+            }
+            
+            .probability-bars {
+                grid-template-columns: 1fr;
+            }
+            
+            .verdict-text {
+                font-size: 2.5em;
+            }
+
+            .preview-container {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 FAKE DETECTOR</h1>
+            <p class="subtitle">Détecteur d'images AI/Deepfake propulsé par Deep Learning</p>
+            <div class="warning-badge">⚠️ Technologie de pointe IA</div>
+        </div>
+
+        <div class="main-card">
+            <div class="upload-zone" id="uploadZone">
+                <div class="upload-icon">🖼️</div>
+                <div class="upload-text">Analysez une image suspecte</div>
+                <div class="upload-subtext">Glissez-déposez ou cliquez pour charger (JPG, PNG, GIF)</div>
+                <input type="file" id="fileInput" accept="image/*">
+            </div>
+
+            <div class="preview-section" id="previewSection">
+                <div class="preview-container">
+                    <div style="text-align: center; padding: 40px;">
+                        <div style="font-size: 4em; margin-bottom: 20px;">✓</div>
+                        <div style="font-size: 1.8em; color: #00ffcc; font-weight: 600; margin-bottom: 10px;">
+                            Image chargée avec succès
+                        </div>
+                        <div style="color: #8b92b0; font-size: 1.1em;" id="fileName"></div>
+                    </div>
+                </div>
+                <center>
+                    <button class="analyze-btn" id="analyzeBtn">
+                        🔬 Lancer l'analyse
+                    </button>
+                </center>
+            </div>
+
+            <div class="loading" id="loading">
+                <div class="loading-spinner"></div>
+                <div class="loading-text">Analyse en cours avec Deep Learning...</div>
+                <div class="upload-subtext" style="margin-top: 15px;">Scan des métadonnées • Détection de patterns • IA Neural Network</div>
+            </div>
+
+            <div class="results" id="results">
+                <div class="verdict-card" id="verdictCard">
+                    <div class="verdict-icon" id="verdictIcon"></div>
+                    <div class="verdict-label">Résultat de l'analyse</div>
+                    <div class="verdict-text" id="verdictText"></div>
+                    <div class="confidence-text">Confiance: <span id="confidence"></span></div>
+                </div>
+
+                <div class="probability-bars">
+                    <div class="prob-card fake">
+                        <div class="prob-label">
+                            <span class="name">🚨 FAKE / AI</span>
+                            <span class="value" id="fakeProb">0%</span>
+                        </div>
+                        <div class="prob-bar">
+                            <div class="prob-fill" id="fakeFill" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <div class="prob-card real">
+                        <div class="prob-label">
+                            <span class="name">✓ REAL</span>
+                            <span class="value" id="realProb">0%</span>
+                        </div>
+                        <div class="prob-bar">
+                            <div class="prob-fill" id="realFill" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <center>
+                    <button class="new-scan-btn" id="newScanBtn">
+                        🔄 Analyser une autre image
+                    </button>
+                </center>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const uploadZone = document.getElementById('uploadZone');
+        const fileInput = document.getElementById('fileInput');
+        const previewSection = document.getElementById('previewSection');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const loading = document.getElementById('loading');
+        const results = document.getElementById('results');
+        const newScanBtn = document.getElementById('newScanBtn');
+        let selectedFile = null;
+
+        uploadZone.addEventListener('click', () => fileInput.click());
+
+        uploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadZone.style.borderColor = '#00ffcc';
+            uploadZone.style.background = 'rgba(0, 255, 200, 0.1)';
+        });
+
+        uploadZone.addEventListener('dragleave', () => {
+            uploadZone.style.borderColor = 'rgba(0, 255, 200, 0.3)';
+            uploadZone.style.background = 'rgba(0, 255, 200, 0.02)';
+        });
+
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.style.borderColor = 'rgba(0, 255, 200, 0.3)';
+            uploadZone.style.background = 'rgba(0, 255, 200, 0.02)';
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        function handleFile(file) {
+            if (!file.type.startsWith('image/')) {
+                alert('⚠️ Veuillez sélectionner une image valide');
+                return;
+            }
+
+            selectedFile = file;
+            document.getElementById('fileName').textContent = file.name;
+            previewSection.style.display = 'block';
+            results.style.display = 'none';
+        }
+
+        analyzeBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+
+            loading.style.display = 'block';
+            previewSection.style.display = 'none';
+            results.style.display = 'none';
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.error) {
+                    alert('❌ Erreur: ' + data.error);
+                    loading.style.display = 'none';
+                    previewSection.style.display = 'block';
+                    return;
+                }
+
+                // Petit délai pour l'effet dramatique
+                setTimeout(() => {
+                    displayResults(data);
+                }, 1500);
+
+            } catch (error) {
+                alert('❌ Erreur lors de l\'analyse: ' + error.message);
+                loading.style.display = 'none';
+                previewSection.style.display = 'block';
+            }
+        });
+
+        function displayResults(data) {
+            const verdictCard = document.getElementById('verdictCard');
+            const verdictIcon = document.getElementById('verdictIcon');
+            const verdictText = document.getElementById('verdictText');
+            const confidence = document.getElementById('confidence');
+
+            // Déterminer le verdict
+            if (data.is_fake) {
+                verdictCard.className = 'verdict-card fake';
+                verdictIcon.textContent = '⚠️';
+                verdictText.textContent = 'FAKE / AI';
+            } else {
+                verdictCard.className = 'verdict-card real';
+                verdictIcon.textContent = '✓';
+                verdictText.textContent = 'AUTHENTIC';
+            }
+
+            confidence.textContent = data.confidence.toFixed(2) + '%';
+
+            // Mettre à jour les probabilités
+            document.getElementById('fakeProb').textContent = data.fake_probability.toFixed(1) + '%';
+            document.getElementById('realProb').textContent = data.real_probability.toFixed(1) + '%';
+
+            // Animer les barres
+            setTimeout(() => {
+                document.getElementById('fakeFill').style.width = data.fake_probability + '%';
+                document.getElementById('realFill').style.width = data.real_probability + '%';
+            }, 100);
+
+            loading.style.display = 'none';
+            results.style.display = 'block';
+        }
+
+        newScanBtn.addEventListener('click', () => {
+            results.style.display = 'none';
+            previewSection.style.display = 'none';
+            selectedFile = null;
+            fileInput.value = '';
+        });
+    </script>
+</body>
+</html>
